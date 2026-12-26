@@ -1,0 +1,18 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.md text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.c text eol=lf
+*.qml text eol=lf
+*.cmake text eol=lf
+*.py text eol=lf
+*.bin binary
+*.zip binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+# Fixture bytes, including intentional mixed line endings, must survive checkout.
+/tests/fixtures/** -text

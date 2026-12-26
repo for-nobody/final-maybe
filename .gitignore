@@ -1,0 +1,40 @@
+# Per-checkout builds, experiments and private evidence
+/out/
+/build/
+/build-*/
+/cmake-build-*/
+/.local/
+/CMakeUserPresets.json
+/CMakeCache.txt
+/CMakeFiles/
+/Testing/
+/compile_commands.json
+/tools/envcheck/out/
+
+# Local environments, credentials and IDE state
+/.codex/
+/.vs/
+/.idea/
+/.vscode/
+/.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.user
+*.user.*
+
+# Local database state. Generate test data at runtime.
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite*-journal
+*.sqlite*-wal
+*.sqlite*-shm

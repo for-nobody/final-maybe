@@ -1,0 +1,64 @@
+name: FinalMaybe M0 environment
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/envcheck/**'
+      - '.github/workflows/finalmaybe-env.yml'
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            preset: win-msvc
+          - runner: ubuntu-26.04
+            preset: linux-gcc
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Identify source
+        run: git rev-parse HEAD
+      - name: Windows native smoke test
+        if: runner.os == 'Windows'
+        shell: cmd
+        working-directory: tools/envcheck
+        run: call check-windows.cmd
+      - name: Linux native smoke test
+        if: runner.os == 'Linux'
+        working-directory: tools/envcheck
+        run: cmake --workflow --preset linux-gcc
+      - uses: actions/upload-artifact@v7
+        with:
+          name: m0-${{ matrix.preset }}-${{ github.run_id }}
+          path: tools/envcheck/out/${{ matrix.preset }}/local.bin
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+  check-samples:
+    needs: native
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: m0-*-${{ github.run_id }}
+          path: samples
+      - name: Independently check the two synthetic byte streams
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          for preset, origin in (("win-msvc", b"Windows"), ("linux-gcc", b"Linux")):
+              sample = Path("samples") / f"m0-{preset}-{os.environ['GITHUB_RUN_ID']}" / "local.bin"
+              if sample.read_bytes() != b"FinalMaybe M0/" + origin + b"\r\n" + bytes(range(256)):
+                  raise SystemExit(f"Wrong bytes: {sample}")
+              print(f"OK: {sample}")
+          PY

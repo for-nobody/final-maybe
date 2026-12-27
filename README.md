@@ -4,7 +4,9 @@
 
 FinalMaybe 是为 Windows 和 Linux 设计的本地文件夹快照工具。设想一下，你把 `Avatar.blend` 的长发方案保存为 V2，回到 V1 再试短发并保存为 V3。V2 和 V3 都从 V1 分出，两种方案都能找回。文件名可以一直不变。
 
-**[M0B](docs/tasks/archive/M0B-Coordination.md) 已验收归档。** Windows 主会话调度两端并行开发与交叉审查。仓库可检查协作规则、编译工具链和合成样本。[M1](docs/tasks/M1-Snapshot-Roundtrip.md) 仍为草案，快照引擎、产品 CLI、桌面应用与右键菜单尚未实现。请勿用于备份或恢复真实文件。
+**[M0C](docs/tasks/archive/M0C4-Workspace-Integration.md) 已验收归档。** [Windows 与 Ubuntu 双端协作](docs/development/Codex-Collaboration.md)已完成一次 C++ 演练。仓库现可检查跨平台路径、预览已登记的构建产物，并通过 [GitHub Actions](docs/development/README.md) 验证工具链与合成样本。
+
+[M1](docs/tasks/M1-Snapshot-Roundtrip.md) 仍为草案，快照引擎、产品 CLI、桌面应用与右键菜单尚未实现。请勿用于备份或恢复真实文件。
 
 ## 取得源码
 

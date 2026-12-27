@@ -1,8 +1,10 @@
 # M0C2 · 可扩展的构建产物登记与清理保护
 
+> 2026-12-27 用户验收通过并授权归档。下文保留实施时的要求和记录，归档交接见文末。现行状态见[任务索引](../README.md)。
+
 ## 目标与依据
 
-落实[决策 D003](../decisions/README.md)和[产物规范](../development/FinalMaybe-Build-Artifacts.md)。在不降低删除保护的前提下，让新增可执行程序、静态库、源文件或单个 CTest 用例有明确登记方式。新目标不应要求再复制整段识别算法。保留 [M0B3 的五个构建组合](archive/M0B3-Integration.md)和旧探针的独立性。本卡只改工程工具、文档和回归，不添加永久产品目标。
+落实[决策 D003](../../decisions/README.md)和[产物规范](../../development/FinalMaybe-Build-Artifacts.md)。在不降低删除保护的前提下，让新增可执行程序、静态库、源文件或单个 CTest 用例有明确登记方式。新目标不应要求再复制整段识别算法。保留 [M0B3 的五个构建组合](M0B3-Integration.md)和旧探针的独立性。本卡只改工程工具、文档和回归，不添加永久产品目标。
 
 ## 改动与分工
 
@@ -21,7 +23,7 @@
 1. **只加程序。** 根目录新建 `demo.cpp`，内容为 `int main() { return 0; }`。在根构建末尾追加 `add_executable(fm_review_fixture demo.cpp)`。
 2. **只加测试。** 保持源码、目标不变。在启用测试的位置追加 `add_test(NAME review_smoke COMMAND "${CMAKE_COMMAND}" -E true)`。
 
-在各自根目录运行以下操作，使用 [Windows 等价入口](../development/README.md)时改用 `win-msvc`。至少用一种实际工具链完成两组前后对照。
+在各自根目录运行以下操作，使用 [Windows 等价入口](../../development/README.md)时改用 `win-msvc`。至少用一种实际工具链完成两组前后对照。
 
 ```bash
 cmake --workflow --preset linux-gcc
@@ -57,7 +59,7 @@ python3 -B tools/cleanup.py preview build:linux-gcc
 | 五个构建组合及演练 | E2 在 MSVC 19.52、GCC 15.2、Clang 21.1 均两次 2/2，实物与登记相符 | C2 树 `b38bf101abbabaa86e65dd1553c7ef0f8fdd5c04`。根三预设各两轮 1/1，独立探针 MSVC、GCC 各两轮 3/3。首次、增量与组合预览均为 0，两端样本正确 | 正式识别器对 E2 三个真实构建均拒绝未登记的演练目录。未清理真实产物。独立 U 审查与双端证据见 M0C4 |
 | 合成反例与保护 | 原五个预设组合的清单保持一致 | 新增静态库、平台源与独立标记夹具，近似名、过期确认码、外来文件、失效声明与旧目标均按原因拒绝 | Ubuntu 专项 20/20。CLI 另核登记前后和拒绝后现场。E1 复核与 E2 夹具修正见 M0C3 |
 
-2026-12-27（UTC+10），RUN `c1227a`，B 为 `41b79b583b81930d7377fab04b823e79400019d3`。Windows 构建作者将声明集中在 `tools/_cleanup_build.py`，登记示例见[规范](../development/FinalMaybe-Build-Artifacts.md)。W 由 B 导出 I1 树 `5e140c530be070462d03cdedf382d5dec7c73c57`，经双端核对后供演练和独立测试使用。Ubuntu 父任务维护识别测试，子代理独立编写标记与程序分离测试。T1 仅含两份测试的增量，发送和接收树同为 `1834d9ed3be90333b21c22134912dff87f9fc937`。Windows 未执笔复核者确认既有十项保留、另增十项。W 接管后兼容按包导入和目录发现，两入口均复测。
+2026-12-27（UTC+10），RUN `c1227a`，B 为 `41b79b583b81930d7377fab04b823e79400019d3`。Windows 构建作者将声明集中在 `tools/_cleanup_build.py`，登记示例见[规范](../../development/FinalMaybe-Build-Artifacts.md)。W 由 B 导出 I1 树 `5e140c530be070462d03cdedf382d5dec7c73c57`，经双端核对后供演练和独立测试使用。Ubuntu 父任务维护识别测试，子代理独立编写标记与程序分离测试。T1 仅含两份测试的增量，发送和接收树同为 `1834d9ed3be90333b21c22134912dff87f9fc937`。Windows 未执笔复核者确认既有十项保留、另增十项。W 接管后兼容按包导入和目录发现，两入口均复测。
 
 ## 产物与空间
 
@@ -66,3 +68,7 @@ python3 -B tools/cleanup.py preview build:linux-gcc
 ## 交接与结论
 
 交付登记方法、最小变更示例、风险与团队分工。先给 M0C3 一份已核对的版本用于演练，演练反馈如改变识别逻辑，重新复核受影响平台。最后向 W 证明正式候选仅登记正式存在的目标，临时演练文件在该候选中仍会被拒绝。
+
+### 2026-12-27 · 验收与归档
+
+归档保留正式构建登记、测试与[登记说明](../../development/FinalMaybe-Build-Artifacts.md)。最小复现、演练构建与交换文件留在本地供复核，未清理真实构建。归档时的空间核对见 [M0C4](M0C4-Workspace-Integration.md)。

@@ -10,10 +10,10 @@
 | M0B1 | 已归档 | [Windows 环境与工程入口](archive/M0B1-Windows.md) | 工程入口及 MSVC 预览修复通过。两项符号链接用例受权限限制。 |
 | M0B2 | 已归档 | [Ubuntu 部署、原生验证与独立开发](archive/M0B2-Ubuntu.md) | Ubuntu 部署、指南及独立复核通过。后续按当轮共同提交核对检出。 |
 | M0B3 | 已归档 | [交叉复核与同一版本联测](archive/M0B3-Integration.md) | C3 同树验证和双向样本通过。托管 CI、产品恢复和桌面交互未测。 |
-| M0C1 | 待验收 | [GitHub Actions 与独立验证分支](M0C1-GitHub-Actions.md) | 两套工作流已实测，保留验证分支 |
-| M0C2 | 待验收 | [可扩展的构建产物登记与清理保护](M0C2-Build-Inventory.md) | 登记规则、拒绝反例与五种原生组合已测 |
-| M0C3 | 待验收 | [共享接口与双端 C++ 协作演练](M0C3-Dual-Platform-Exercise.md) | E2 已双端复现，演练工程未纳入候选 |
-| M0C4 | 待验收 | [跨平台路径、SSH 异常处理与全轮验收](M0C4-Workspace-Integration.md) | 路径检查、SSH 与双端联测已通过，等待用户验收 |
+| M0C1 | 已归档 | [GitHub Actions 与独立验证分支](archive/M0C1-GitHub-Actions.md) | 用户验收通过。两套工作流已在验证分支实测，保留分支供追溯。 |
+| M0C2 | 已归档 | [可扩展的构建产物登记与清理保护](archive/M0C2-Build-Inventory.md) | 用户验收通过。五种原生构建组合及未登记产物的拒绝测试通过。 |
+| M0C3 | 已归档 | [共享接口与双端 C++ 协作演练](archive/M0C3-Dual-Platform-Exercise.md) | 用户验收通过。E2 已双端复现，临时工程仅在本地留存。 |
+| M0C4 | 已归档 | [跨平台路径、SSH 异常处理与全轮验收](archive/M0C4-Workspace-Integration.md) | 用户已验收交接版 H。路径检查、SSH 异常处理与双端联测通过。 |
 | M1 | 草案 | [无 Qt 的最小快照与分叉验证](M1-Snapshot-Roundtrip.md) | 尚未启动。获准后按提案 §9 确定隔离数据和验证顺序。 |
 
 ## 如何新增、接手和收尾

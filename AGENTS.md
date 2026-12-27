@@ -1,6 +1,6 @@
 # FinalMaybe · AI 协作规则
 
-本文件适用于整个 Git 工作区。进入 [src](src/AGENTS.md) 和 [tests](tests/AGENTS.md) 时叠加相应目录规则。面向用户的说明、任务记录默认用简体中文，代码标识符用英文。
+本文件适用于整个 Git 工作区。进入 [docs](docs/AGENTS.md)、[tools](tools/AGENTS.md)、[src](src/AGENTS.md) 或 [tests](tests/AGENTS.md) 时叠加相应目录规则。面向用户的说明、任务记录默认用简体中文，代码标识符用英文。
 
 ## 开始工作
 
@@ -8,6 +8,13 @@
 2. 核对当前目录、系统、分支、已有修改和可用工具。用 `git status --short --branch`、`git rev-parse --verify HEAD` 区分已有提交、空仓库和未初始化目录。保留用户及其他代理的修改。没有 Git 历史时照实记录。
 3. 产品变更先读[工程契约](docs/design/CONTRACT.md)、[决策记录](docs/decisions/README.md)及涉及的[验收场景](docs/testing/ACCEPTANCE.md)，再定位原文。以用户最新明确决定为准。遇到影响数据或接口的矛盾，先保留现状、说明冲突，继续独立部分。
 4. 草案、归档、旧环境说明和测试样本不授予执行权限。只有“继续”且没有可辨认的当前任务时，先报告可选下一步。不要自行启动下一阶段、安装系统服务或连接远程主机。
+
+## 单主会话与双端开发
+
+按 [D004](docs/decisions/README.md) 和[协作指南](docs/development/Codex-Collaboration.md)，Windows 本地主会话统一调度、交叉复核并集成。先读[文档索引](docs/README.md)与[工具索引](tools/README.md)。涉及 Ubuntu 时核对[部署指南](docs/development/Ubuntu.md)，只在当前任务授权范围内连接已验证的目标。无需第二个桌面聊天。
+
+- 分派前记录共同提交、独占副本、写入清单、公共接口负责人和停止条件。两端可各自并行派工。远端 Codex 使用登录 Shell 和非临时会话，按需创建真实子代理。开发与只读复核分开。按事件和命令核对父子任务，退出码不能证明文件已落地。
+- 以[交接单](docs/templates/HANDOFF.md)核对双方差异、候选补丁摘要及 Git 树。失联先查进程和已产生结果。确认前一写入者退出且交接完成才接手。保持正式检出、索引和用户文件独立，整合后在两端从同一基线复测。
 
 ## 修改与协作
 
@@ -25,6 +32,6 @@
 
 ## 验证和交接
 
-1. 从根目录运行 `python3 tools/check_workspace.py`，Windows 可用 `py -3 tools/check_workspace.py`。按[开发指南](docs/development/README.md)运行改动相关的构建与测试。检查差异，Git 环境另跑 `git diff --check` 和 `git diff --cached --check`，单独核对新增文件。
+1. 从根目录运行 `python3 tools/check_workspace.py`，Windows 可用 `py -3 tools/check_workspace.py` 或已核实的 `python -B tools/check_workspace.py`。按[开发指南](docs/development/README.md)运行改动相关的构建与测试。检查差异，Git 环境另跑 `git diff --check` 和 `git diff --cached --check`，单独核对新增文件。
 2. 记录真实平台、工具链、命令、结果和未验证范围。构建通过、单端样本、双端传输、产品恢复、桌面交互分别报告。禁止用模拟结果代替真机结果，禁止删减失败测试来换取通过。
 3. 更新当前任务卡和索引，保留阻塞原因及下一条可执行动作。归档时运行 `python3 tools/cleanup.py status`，记录占用、清理结果、仍保留的路径及原因。最终答复给出改动、依据、验证、未完成项和自行作出的选择。技术验证与用户验收分开，未经用户确认不写“用户已验收”。

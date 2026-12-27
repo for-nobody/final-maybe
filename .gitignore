@@ -4,7 +4,11 @@
 /build-*/
 /cmake-build-*/
 /.local/
-/CMakeUserPresets.json
+# Root-level handoff files accidentally copied out of .local/.
+/FinalMaybe-M0B-*.zip
+/FinalMaybe-M0B-*.txt
+/M0B-Report.md
+CMakeUserPresets.json
 /CMakeCache.txt
 /CMakeFiles/
 /Testing/
@@ -13,6 +17,19 @@
 
 # Local environments, credentials and IDE state
 /.codex/
+/.ssh/
+/.aws/
+/.gnupg/
+.git-credentials
+.netrc
+_netrc
+id_rsa
+id_ecdsa
+id_ed25519
+*.pem
+*.key
+*.p12
+*.pfx
 /.vs/
 /.idea/
 /.vscode/

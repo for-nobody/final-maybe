@@ -34,7 +34,7 @@ def parallel(first, second):
 
 def pair(target):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,90}", target):
-        raise ValueError("Use a trusted OpenSSH host alias such as fm-ubuntu")
+        raise ValueError("Use a trusted OpenSSH host alias such as example-ubuntu")
     def ssh(command, capture=False):
         return run(["ssh", "-T", *OPTS, target, command], capture=capture)
 
@@ -79,7 +79,7 @@ def pair(target):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("host", nargs="?", default="fm-ubuntu", help="trusted SSH alias")
+    parser.add_argument("host", help="trusted SSH alias for the Ubuntu development host")
     args = parser.parse_args()
     if os.name != "nt":
         parser.error("Run this coordinator on Windows. On Linux use cmake --workflow --preset linux-gcc.")

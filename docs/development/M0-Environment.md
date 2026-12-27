@@ -1,4 +1,6 @@
-# FinalMaybe · M0 双平台开发环境
+# FinalMaybe · M0 双平台开发环境（历史示例）
+
+> 本文保留独立检查包时期的说明。以下安装步骤、示例地址、旧目录、双桌面会话及“待验证”清单仅供追溯，不授予安装、改配置或连接权限。现行入口为[开发指南](README.md)、[Ubuntu 部署](Ubuntu.md)和[单主会话协作](Codex-Collaboration.md)。实际结果见 [M0B3](../tasks/archive/M0B3-Integration.md)。
 
 **目标**　坐在 Windows 桌面前，同时推进 Windows 原生开发和 Ubuntu 原生开发。把“能写代码”“能编译测试”和“两个平台能读对方的数据”分开验收。这里提供的是独立环境检查包，尚未实现快照、仓库、导入导出或恢复功能。
 
@@ -17,7 +19,7 @@
 
 ## 2. 准备 Windows 11 宿主机
 
-建议先用 32 GB 的 Zenbook，给一台 Ubuntu 26.04 LTS Desktop x86-64 虚拟机分配 4 个虚拟 CPU、8 GB 内存、约 80 GB 动态磁盘。使用 VMware NAT，保留默认宿主虚拟网卡，不做公网端口转发。工程放在 Windows 本地 NTFS 和 Ubuntu 本地 ext4。共享目录仅作文件转运，避免两边操作同一个 .git、构建目录或测试仓库。
+历史配置示例为 32 GB 内存的宿主机，给 Ubuntu 26.04 LTS Desktop x86-64 虚拟机分配 4 个虚拟 CPU、8 GB 内存和约 80 GB 动态磁盘。使用 VMware NAT，保留默认宿主虚拟网卡，不做公网端口转发。工程放在 Windows 本地 NTFS 和 Ubuntu 本地 ext4。共享目录仅作文件转运，避免两边操作同一个 .git、构建目录或测试仓库。
 
 1. 现有桌面版 ChatGPT / Codex 保持 Windows 原生执行。准备 Git for Windows 和 Windows 的 OpenSSH **客户端**。
 2. 检查 Visual Studio Installer 的现有安装。使用包含 x64/x86 MSVC、Windows SDK、C++ CMake 工具的 C++ 桌面开发组件即可。可使用单独的 Build Tools。要求 CMake 3.25+、Ninja。GUI 阶段再装 Qt 和 QML。
@@ -54,7 +56,7 @@ ninja --version
 在 Windows 普通 PowerShell 中把下列示例变量替换为真实值。用内置虚拟机控制台确认首次连接显示的指纹与对应算法的主机公钥一致。示例地址不代表你的实际 IP。
 
 ```powershell
-$GuestIP = '192.168.100.128'
+$GuestIP = '192.0.2.10'
 $GuestUser = 'dev'
 $Guest = "$GuestUser@$GuestIP"
 Test-NetConnection $GuestIP -Port 22
@@ -64,7 +66,7 @@ ssh $Guest 'id -un; uname -sm'
 如果已经能用密钥登录，复用可用配置即可。若尚无可用密钥且 Ubuntu 允许首次密码登录，可创建项目专用密钥，设置口令，只上传公钥。
 
 ```powershell
-$Key = Join-Path $HOME '.ssh\fm_ubuntu'
+$Key = Join-Path $HOME '.ssh\example_key'
 if (Test-Path $Key) { throw 'Key already exists. Use the existing key or a different filename.' }
 ssh-keygen -t ed25519 -f $Key
 if ($LASTEXITCODE -ne 0) { throw 'Key creation failed.' }
@@ -78,13 +80,13 @@ Get-Service ssh-agent | Set-Service -StartupType Automatic
 Start-Service ssh-agent
 ```
 
-普通 PowerShell 中运行 `ssh-add "$HOME\.ssh\fm_ubuntu"`。把下面这一段加到 Windows 用户目录的 `.ssh\config`，保留已有配置。改好 HostName、User、IdentityFile，避免同名 Host，也避免保存为 config.txt。
+普通 PowerShell 中运行 `ssh-add "$HOME\.ssh\example_key"`。把下面这一段加到 Windows 用户目录的 `.ssh\config`，保留已有配置。改好 HostName、User、IdentityFile，避免同名 Host，也避免保存为 config.txt。
 
 ```sshconfig
-Host fm-ubuntu
-    HostName 192.168.100.128
+Host example-ubuntu
+    HostName 192.0.2.10
     User dev
-    IdentityFile ~/.ssh/fm_ubuntu
+    IdentityFile ~/.ssh/example_key
     IdentitiesOnly yes
     ForwardAgent no
 ```
@@ -92,7 +94,7 @@ Host fm-ubuntu
 验证无人值守连接。若失败，先解决密钥、代理、主机指纹或网络。不要关闭主机指纹校验。虚拟机 IP 变更时先核对地址和指纹。
 
 ```powershell
-ssh -o BatchMode=yes fm-ubuntu 'id -un; uname -sm; cmake --version; ninja --version'
+ssh -o BatchMode=yes example-ubuntu 'id -un; uname -sm; cmake --version; ninja --version'
 ```
 
 ## 4. 让桌面端连接远程 Codex
@@ -119,10 +121,10 @@ codex login status
 有桌面浏览器时可直接在 Ubuntu 内完成登录。Windows PowerShell 再检查 SSH 用户的登录 shell。
 
 ```powershell
-ssh fm-ubuntu "bash -lc 'command -v codex && codex --version && codex login status'"
+ssh example-ubuntu "bash -lc 'command -v codex && codex --version && codex login status'"
 ```
 
-1. Windows 桌面端进入“设置 → 连接 → SSH”，添加或启用 fm-ubuntu。客户端通过 SSH 启动远程 Codex app server，无须向局域网公开服务端口。
+1. Windows 桌面端进入“设置 → 连接 → SSH”，添加或启用 example-ubuntu。客户端通过 SSH 启动远程 Codex app server，无须向局域网公开服务端口。
 2. 本地打开 Windows 工作目录，远程打开 Ubuntu 工作目录。建议命名为 FinalMaybe · Windows 和 FinalMaybe · Ubuntu。远程目录可以在仓库创建后再选。
 3. 各开一个对话。Windows 端报告 `[System.Environment]::OSVersion.VersionString`、`Get-Location` 和 Git 提交，Ubuntu 端报告 `cat /etc/os-release`、`uname -sm`、`pwd` 和 Git 提交。使用下文的环境检查确认编译器。
 4. 若远程项目入口不可用，直接在 Ubuntu 桌面终端进入工程并运行 `codex`，两端仍可并行。不要把 Windows 的凭据目录复制到虚拟机。图形桌面、文件管理器右键和 Wayland 实测需要真实桌面会话，仅凭 SSH 命令成功不能判通过。
@@ -148,7 +150,7 @@ ssh fm-ubuntu "bash -lc 'command -v codex && codex --version && codex login stat
 **Windows 一条命令联测两端**
 
 ```powershell
-py -3 .\tools\envcheck\check_pair.py fm-ubuntu
+py -3 .\tools\envcheck\check_pair.py example-ubuntu
 ```
 
 只在可信任的 Ubuntu 开发机上运行。协调脚本把 main.cpp、CMakeLists.txt 和 CMakePresets.json 复制到两端的临时目录并核对源码，随后并行原生构建、执行 CTest，再通过 SCP 双向交换 local.bin。每端用自己的可执行程序核对来自另一端的来源标记和全部字节。预期结果有 Windows → Linux 279 bytes、Linux → Windows 277 bytes，以及最终 PASS。脚本不会提交、推送、安装或同步正式工程，不会调用模型，通常会自动清理这次生成的临时目录。若中途断网，按终端记录检查 Ubuntu 家目录里相应的 .finalmaybe-m0.* 目录。
@@ -157,7 +159,7 @@ py -3 .\tools\envcheck\check_pair.py fm-ubuntu
 
 ## 6. 正式工程如何并行
 
-仓库建立后，在两端分别 clone 同一远端。工作副本彼此独立，可分别位于 Windows 的 D:\Dev\FinalMaybe 和 Ubuntu 的 ~/src/FinalMaybe。不要共享 .git、.codex、构建产物、数据库或正在写入的快照库。使用仓库的 .gitattributes 固定文本换行，二进制样本按字节处理。真实平台差异样本应由测试程序在对应文件系统生成。
+仓库建立后，在两端分别 clone 同一远端。工作副本彼此独立，可分别位于 Windows 的 `<Windows 工作区>` 和 Ubuntu 的 `$HOME/GithubProjects/FinalMaybe`。不要共享 .git、.codex、构建产物、数据库或正在写入的快照库。使用仓库的 .gitattributes 固定文本换行，二进制样本按字节处理。真实平台差异样本应由测试程序在对应文件系统生成。
 
 | 事项 | Windows 主会话 | Ubuntu 远程会话 |
 |---|---|---|
@@ -176,7 +178,7 @@ git diff --check
 
 **给 Windows 会话的起始提示**
 
-> 你负责 FinalMaybe 的 Windows 原生环境和集成。先报告执行主机、工作目录、Git HEAD 和已有改动。运行 tools/envcheck/check-windows.cmd，按实际输出报告编译器和测试数量。若当前环境已授权访问 fm-ubuntu，可运行双端检查。没有证据就把 Ubuntu 状态标为未验证。共享接口变更先记录约定，避免与 Linux 端同时改同一文件。不要自行推送或发布。
+> 你负责 FinalMaybe 的 Windows 原生环境和集成。先报告执行主机、工作目录、Git HEAD 和已有改动。运行 tools/envcheck/check-windows.cmd，按实际输出报告编译器和测试数量。若当前环境已授权访问 example-ubuntu，可运行双端检查。没有证据就把 Ubuntu 状态标为未验证。共享接口变更先记录约定，避免与 Linux 端同时改同一文件。不要自行推送或发布。
 
 **给 Ubuntu 会话的起始提示**
 

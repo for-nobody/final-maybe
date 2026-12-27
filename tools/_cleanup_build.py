@@ -65,14 +65,20 @@ def _cache(directory, source, project, preset, probe):
             raise ValueError("CMakeCache.txt 存在异常或重复字段")
         entries[match[1]] = (match[2], match[3])
 
+    # Visual Studio's CMake can change just the drive letter case in this field.
+    output = directory.as_posix()
+    cache_dirs = {("INTERNAL", output)}
+    if preset == "win-msvc" and re.match(r"[A-Za-z]:/", output):
+        cache_dirs.add(("INTERNAL", output[0].swapcase() + output[1:]))
+    if entries.get("CMAKE_CACHEFILE_DIR") not in cache_dirs:
+        raise ValueError("CMakeCache.txt 的 CMAKE_CACHEFILE_DIR 缺失或与当前预设不符")
     expected = {
         "CMAKE_HOME_DIRECTORY": ("INTERNAL", source.as_posix()),
-        "CMAKE_CACHEFILE_DIR": ("INTERNAL", directory.as_posix()),
         "CMAKE_PROJECT_NAME": ("STATIC", project),
         "CMAKE_GENERATOR": ("INTERNAL", "Ninja"),
         "CMAKE_BUILD_TYPE": ("STRING", "Release"),
         f"{project}_SOURCE_DIR": ("STATIC", source.as_posix()),
-        f"{project}_BINARY_DIR": ("STATIC", directory.as_posix()),
+        f"{project}_BINARY_DIR": ("STATIC", output),
         f"{project}_IS_TOP_LEVEL": ("STATIC", "ON"),
     }
     if not probe:
@@ -172,6 +178,10 @@ def validate_build(root: Path, kind: str, preset: str, directory: Path,
         if "CMakeCache.txt" not in files:
             raise ValueError("缺少 CMakeCache.txt")
         version = _cache(directory, source, project, preset, probe)
+        # Select one known layout. Mixing both leaves unknown paths in the inventory.
+        if (preset == "win-msvc" and version == "4.3.1"
+                and "CMakeFiles/4.3.1-msvc1" in dirs):
+            version = "4.3.1-msvc1"
         required, allowed, folders = _inventory(version, probe, preset == "win-msvc")
         if required - files:
             raise ValueError(f"缺少构建元数据 {min(required - files)}")

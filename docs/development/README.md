@@ -1,19 +1,19 @@
 # 开发与验证
 
-从含 `AGENTS.md` 的仓库根目录运行以下命令。首次接手先看[任务索引](../tasks/README.md)，核对 `git status --short --branch` 和 `git rev-parse --verify HEAD`。空仓库尚无 HEAD，单独解压也能运行检查。
+从含 `AGENTS.md` 的仓库根目录运行以下命令。首次接手先看[任务索引](../tasks/README.md)，核对 `git status --short --branch` 和 `git rev-parse --verify HEAD`。首次部署或复用 Ubuntu 检出见 [Ubuntu 指南](Ubuntu.md)。需要并行开发时，先按[双端协作指南](Codex-Collaboration.md)确定共同提交、独立副本和写入人。
 
 ## 一、工作区自检
 
-Python 3.9+，只用标准库。在 Windows 上可将 `python3` 换为 `py -3`。
+Python 3.9+，只用标准库。在 Windows 上可将 `python3` 换为 `py -3` 或已核实版本的 `python`。
 
 ```bash
-python3 tools/check_workspace.py
+python3 -B tools/check_workspace.py
 python3 -B -m unittest discover -s tests/workspace -v
 ```
 
 第一条命令只读检查关键入口文件、MIT 正文、两份原始文档的 SHA-256、任务登记与目录对应、项目文档中的行内相对链接及大小写。链接检查跳过外部网址、代码块与章节锚点。Git 可用且根目录含 `.git` 时，另查索引中误收的构建目录及部分本机文件。出现 `SKIP` 时查看具体缺项。脚本不会替你判断业务逻辑、隐私或任务是否验收。
 
-第二条命令在临时目录中构造错误案例，验证自检能发现问题。缺 Git 时仅跳过索引相关测试。修改任务状态、校验脚本或原始文档引用后重跑。原文校验失败时核对文件和换行，保留原文与新修改，勿为通过而重算基准。
+第二条命令在临时目录中构造工作区和清理工具的回归案例。缺 Git 或系统不支持某类链接时，记录跳过的用例与原因。修改任务布局、校验脚本或原始文档引用后重跑。原文校验失败时核对文件和换行，保留原文与新修改，勿为通过而重算基准。
 
 ## 二、根工程
 
@@ -26,28 +26,30 @@ python3 -B -m unittest discover -s tests/workspace -v
 | Linux · GCC | `cmake --workflow --preset linux-gcc` | 使用 gcc 和 g++。 |
 | Linux · Clang | `cmake --workflow --preset linux-clang` | 使用 clang 和 clang++，需配套 C++20 标准库。 |
 
-三套预设均在 `out/build/<预设名>/` 中独立构建 Release。使用 `ctest --preset linux-gcc` 等单独重跑测试。`toolchain.c17_cpp20` 逐一比较 C17 函数和 C++20 标准库对二进制前缀中每种字节的计数。当前没有产品可执行文件。
+三套预设均在 `out/build/<预设名>/` 中独立构建 Release。`toolchain.c17_cpp20` 逐一比较 C17 函数和 C++20 标准库对二进制前缀中每种字节的计数，预期 1/1。验证增量构建时保持源码和工具链不变，重跑原工作流并核对 Ninja 输出。只重跑测试可用 `ctest --preset linux-gcc` 等。当前没有产品可执行文件。
 
 ## 三、独立 M0 环境探针
 
 此工具保留自己的入口、预设与输出目录。它会在当前执行目录内创建样本，务必经下表的预设在构建目录内运行。不要从用户目录直接执行探针的写入模式。
 
-| 环境 | 命令 |
-| --- | --- |
-| Windows | `.\tools\envcheck\check-windows.cmd` |
-| Linux · GCC | `(cd tools/envcheck && cmake --workflow --preset linux-gcc)` |
+| 环境 | 命令 | 本机 `local.bin` |
+| --- | --- | --- |
+| Windows · MSVC | `.\tools\envcheck\check-windows.cmd` | `win-msvc`，279 字节 |
+| Linux · GCC | `(cd tools/envcheck && cmake --workflow --preset linux-gcc)` | `linux-gcc`，277 字节 |
 
-三项 CTest 检查 Unicode 和空格路径、空目录与空文件、样本生成及本机字节回读。结果在 `tools/envcheck/out/<预设名>/`。远程开发、SSH 和双端脚本的原始说明保存在[旧 M0 指南](M0-Environment.md)。旧指南内容描述当时的独立检查包。其中“本包根目录”对应今天的 Git 工作区根目录，安装示例和远程连接按实际任务选用。
+三项 CTest 检查 Unicode 和空格路径、空目录与空文件、样本生成及本机字节回读，预期 3/3。仅在本次成功后从 `tools/envcheck/out/<预设名>/` 取样。独立核对时用 Python 逐字节比较 `b"FinalMaybe M0/" + origin + b"\r\n" + bytes(range(256))`，其中 `origin` 为 `b"Windows"` 或 `b"Linux"`。
 
-仅在已获准访问对应开发机时使用 `check_pair.py`。该脚本只传输探针源码和合成样本。它不传输完整工程。单端运行、两端分别运行、实机互传与产品的跨机导入恢复是四种不同证据。
+双向验证需 Windows 和 Ubuntu 均能原生构建，有 OpenSSH 客户端与 SCP，且 SSH 别名和主机密钥已经核实。仅在获准后从 Windows 候选副本运行 `py -3 -B tools/envcheck/check_pair.py <已确认别名>`，将占位符替换为受信别名。脚本没有默认主机，省略别名时会在连接前退出。脚本在临时目录独立构建探针，传输探针源码和合成样本，双向调用接收端原生程序校验。记录共享源码摘要、两个方向的字节数、退出码和临时目录收尾。断线先核对进程与遗留目录，再决定是否重试。
+
+脚本不部署仓库，也不调用 Codex。同一候选树测试、真实样本互传、产品跨机导入恢复需分别验证。[旧 M0 指南](M0-Environment.md)保留原独立包的历史示例，安装命令、示例地址和旧路径不作为现行部署指令。
 
 ## 四、构建产物与测试空间
 
-先看[编译产物与测试数据管理规范](FinalMaybe-Build-Artifacts.md)。运行 `python3 tools/cleanup.py` 只统计占用。临时运行先用 `new` 分配，清理采用 `preview` 和带确认码的 `apply`。旧探针输出由同一工具单独识别。CI 工作区测试在隔离副本中验证清理工具。原生构建成功后，CI 只预览对应的根构建目录。
+按[产物规范](FinalMaybe-Build-Artifacts.md)执行 `python3 -B tools/cleanup.py status` 统计占用。成功后只读预览相应构建，示例为 `python3 -B tools/cleanup.py preview build:linux-gcc envcheck:linux-gcc`。Clang 仅预览 `build:linux-clang`，Windows 使用 `build:win-msvc envcheck:win-msvc`。临时大样本先估算空间，再用 `new` 分配。清理前核对归属和授权，预览确认码只校验清单。
 
 ## 五、协作与交接
 
-- 两端独立检出。先确认起点与公用接口，再划分写入目录。共享头文件、根构建文件和任务表由指定整合者修改。交接列出基准提交或源码标识、改动文件、验证命令、失败与下一步。
-- 真正对照时在两端记录最终提交和工作区差异。未提交的文件不会自动出现在另一台机器。没有共同提交时可用同一份源码包及其校验值标识输入。不要共享 `.git`、构建目录、套接字或可写数据仓库。
-- [工作区 CI](../../.github/workflows/workspace.yml)可手动或通过拉取请求触发。两端均运行 Python 检查。原生构建在 Linux 使用 GCC 和 Clang，在 Windows 使用 MSVC。[旧环境 CI](../../.github/workflows/finalmaybe-env.yml)独立处理探针与样本。两者均未配置自动发布。托管运行依赖目标仓库的 Actions 和相应运行器。
-- 实测结果写入任务卡。原始日志可放 `out/evidence/<任务编号>/`，仅将可复现命令、必要的脱敏摘要和经核对的证据写入版本库。CI 或 SSH 通过不能代替 Windows 11 资源管理器和 Ubuntu 桌面交互验收。
+- 私人报告、交接补丁、任务包与本机配置放在已忽略的 `.local/`，凭据保留在工程外。提交前检查 `git status --short --untracked-files=all`、`git diff --cached` 和 `git ls-files -ci --exclude-standard`。忽略规则无法移除已经跟踪的内容。
+- 本机交接前执行 `git diff --check`、`git diff --cached --check` 和 `git status --short --untracked-files=all`，单独检查新增文件。跨端交接还需核对双方候选树和补丁摘要，按[交接模板](../templates/HANDOFF.md)回报。
+- [工作区 CI](../../.github/workflows/workspace.yml)可手动或通过拉取请求触发。两端均运行 Python 检查，Linux 使用 GCC 和 Clang，Windows 使用 MSVC。原生构建成功后只预览对应根构建目录。[探针 CI](../../.github/workflows/finalmaybe-env.yml)单独检查两端样本。两者均未配置自动发布。
+- 将命令、脱敏结果、失败与跳过原因写入任务卡。必要证据按 `out/evidence/<任务编号>/` 留存。托管 CI 和桌面交互各自按实测记录。

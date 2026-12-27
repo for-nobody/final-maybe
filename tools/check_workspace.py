@@ -16,25 +16,33 @@ ORIGINALS = {
 }
 # Normalized MIT terms only. The copyright holder and line wrapping may change.
 MIT_TERMS = "fe2a9817987f862eaced948f0468c7f51d2fedfc48c5c505b246a49a3870e9a5"
-REQUIRED = (
+# Markdown outside docs/ is listed explicitly, including the pull request template.
+ENTRY_DOCS = (
     "README.md", "AGENTS.md", "src/AGENTS.md", "tests/AGENTS.md",
+    "tools/AGENTS.md", "tools/README.md", ".github/pull_request_template.md",
+)
+REQUIRED = (
+    *ENTRY_DOCS, "docs/README.md", "docs/AGENTS.md",
     "docs/design/CONTRACT.md", "docs/testing/ACCEPTANCE.md", "docs/tasks/README.md",
-    "docs/decisions/README.md", "docs/templates/TASK.md", "docs/development/README.md",
+    "docs/decisions/README.md", "docs/templates/TASK.md", "docs/templates/HANDOFF.md",
+    "docs/development/README.md", "docs/development/Codex-Collaboration.md",
+    "docs/development/Ubuntu.md", "docs/development/FinalMaybe-Build-Artifacts.md",
     ".gitattributes", ".gitignore", ".editorconfig", "CMakeLists.txt", "CMakePresets.json",
     "tools/check-windows.cmd", ".github/workflows/workspace.yml",
-    "docs/development/FinalMaybe-Build-Artifacts.md", "tools/cleanup.py",
-    "tools/_cleanup_fs.py", "tools/_cleanup_build.py",
+    "tools/check_workspace.py", "tests/workspace/test_check_workspace.py",
+    "tools/cleanup.py", "tools/_cleanup_fs.py", "tools/_cleanup_build.py",
     "tests/workspace/test_cleanup_cli.py", "tests/workspace/test_cleanup_build.py",
 )
-LOCATIONS = {"草案": "drafts", "已归档": "archive", "就绪": ".", "进行中": ".",
-             "阻塞": ".", "待验收": "."}
+LOCATIONS = {"草案": ".", "就绪": ".", "进行中": ".", "阻塞": ".", "待验收": ".",
+             "已归档": "archive"}
 
 
 def check_baseline(root):
     for name in REQUIRED:
         file = root / name
-        if not file.is_file() or not file.read_bytes().strip():
-            yield f"{name}: missing or empty"
+        if (not local_target_exists(root, root, name)
+                or not file.is_file() or not file.read_bytes().strip()):
+            yield f"{name}: missing, misnamed or empty"
     for name, expected in ORIGINALS.items():
         file = root / name
         if not file.is_file() or hashlib.sha256(file.read_bytes()).hexdigest() != expected:
@@ -75,7 +83,9 @@ def check_tasks(folder):
         if str(path.parent) != LOCATIONS[state] or not path.name.startswith(key + "-"):
             yield f"{where}: task path inconsistent with ID or status ({key}, {state})"
         listed.add(str(path))
-    actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*.md") if p != index}
+    actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*")
+              if p.suffix.lower() == ".md" and p.is_file()}
+    actual.discard("README.md")
     for name in sorted(actual - listed):
         yield f"docs/tasks/{name}: unlisted task"
     for name in sorted(listed - actual):
@@ -91,12 +101,12 @@ def check_tasks(folder):
             yield f"docs/tasks/{name}: wrong task heading or empty body"
 
 
-def local_target_exists(root, doc, url):
+def local_target_exists(root, base, url):
     """Check exact spelling even on case-insensitive hosts. Never follow links outside root."""
     path = PurePosixPath(unquote(url.split("#", 1)[0].split("?", 1)[0]))
     if path.is_absolute() or "\\" in str(path) or ":" in str(path):
         return False
-    here = doc.parent
+    here = base
     for part in path.parts:
         if part == "..":
             if here == root:
@@ -113,7 +123,7 @@ def local_target_exists(root, doc, url):
 
 def check_links(root):
     # Project docs use inline Markdown links. Ignore fenced samples and remote URLs.
-    docs = [root / name for name in ("README.md", "AGENTS.md", "src/AGENTS.md", "tests/AGENTS.md")]
+    docs = [root / name for name in ENTRY_DOCS]
     docs.extend(sorted((root / "docs").rglob("*.md")))
     for doc in docs:
         if not doc.is_file():
@@ -130,7 +140,7 @@ def check_links(root):
             for url in re.findall(r"\[[^]\n]*\]\(([^)\s]+)\)", line):
                 if url.startswith(("#", "https://", "http://", "mailto:")):
                     continue
-                if not local_target_exists(root, doc, url):
+                if not local_target_exists(root, doc.parent, url):
                     yield f"{doc.relative_to(root)}:{number}: invalid local link {url}"
 
 

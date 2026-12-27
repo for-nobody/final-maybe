@@ -5,6 +5,11 @@ on:
     paths:
       - 'tools/envcheck/**'
       - '.github/workflows/finalmaybe-env.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/envcheck/**'
+      - '.github/workflows/finalmaybe-env.yml'
 permissions:
   contents: read
 jobs:
@@ -29,36 +34,41 @@ jobs:
         if: runner.os == 'Windows'
         shell: cmd
         working-directory: tools/envcheck
-        run: call check-windows.cmd
+        run: call check-windows.cmd || exit /b 1
       - name: Linux native smoke test
         if: runner.os == 'Linux'
         working-directory: tools/envcheck
         run: cmake --workflow --preset linux-gcc
       - uses: actions/upload-artifact@v7
         with:
-          name: m0-${{ matrix.preset }}-${{ github.run_id }}
+          name: m0-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: tools/envcheck/out/${{ matrix.preset }}/local.bin
           if-no-files-found: error
-          overwrite: true
           retention-days: 2
   check-samples:
     needs: native
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
+      # Re-run all jobs together. Never combine producers from different attempts.
       - uses: actions/download-artifact@v8
         with:
-          pattern: m0-*-${{ github.run_id }}
-          path: samples
+          name: m0-win-msvc-${{ github.run_id }}-${{ github.run_attempt }}
+          path: samples/win-msvc
+      - uses: actions/download-artifact@v8
+        with:
+          name: m0-linux-gcc-${{ github.run_id }}-${{ github.run_attempt }}
+          path: samples/linux-gcc
       - name: Independently check the two synthetic byte streams
         shell: bash
         run: |
           python3 - <<'PY'
-          import os
           from pathlib import Path
           for preset, origin in (("win-msvc", b"Windows"), ("linux-gcc", b"Linux")):
-              sample = Path("samples") / f"m0-{preset}-{os.environ['GITHUB_RUN_ID']}" / "local.bin"
-              if sample.read_bytes() != b"FinalMaybe M0/" + origin + b"\r\n" + bytes(range(256)):
-                  raise SystemExit(f"Wrong bytes: {sample}")
-              print(f"OK: {sample}")
+              sample = Path("samples") / preset / "local.bin"
+              actual = sample.read_bytes()
+              expected = b"FinalMaybe M0/" + origin + b"\r\n" + bytes(range(256))
+              if actual != expected:
+                  raise SystemExit(f"Wrong bytes: {sample} ({len(actual)} bytes)")
+              print(f"OK: {sample} ({len(actual)} bytes)")
           PY

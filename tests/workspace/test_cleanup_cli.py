@@ -10,6 +10,11 @@ from types import SimpleNamespace
 import tempfile
 import unittest
 
+if __package__:
+    from .test_cleanup_build import make_build
+else:
+    from test_cleanup_build import make_build
+
 
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = (
@@ -87,6 +92,44 @@ class CleanupCLI(unittest.TestCase):
             self.cli()
             self.cli("status")
             self.assertEqual(inventory(self.area), before)
+
+    def test_new_ctest_requires_only_a_test_registration(self):
+        directory = make_build(self.root)
+        target = "build:linux-gcc"
+        self.preview(target)
+        # Independent CTest LastTestRun fixture for the test name "review_smoke".
+        relative = "Testing/Temporary/LastTestRun/721defa9f6ad030ec852bcfcfb988ce9.stamp"
+        stamp = directory / relative
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.touch()
+        error = json.loads(self.cli("preview", target, "--json", reject=True))["error"]
+        self.assertIn(relative, error)
+        with (self.root / "tools/_cleanup_build.py").open("a", encoding="utf-8") as registry:
+            registry.write('\nBUILD_TESTS += ("review_smoke",)\n')
+        self.assertIn(relative, self.preview(target)["targets"][0]["entries"])
+        stamp.rename(stamp.parent.parent / stamp.name)
+        error = json.loads(self.cli("preview", target, "--json", reject=True))["error"]
+        self.assertIn("Testing/Temporary/" + stamp.name, error)
+
+    def test_new_executable_keeps_preview_and_confirmation_checks(self):
+        directory = make_build(self.root)
+        target = "build:linux-gcc"
+        obj = directory / "CMakeFiles/fm_review_fixture.dir/demo.cpp.o"
+        obj.parent.mkdir()
+        obj.write_bytes(b"object")
+        (directory / "fm_review_fixture").touch()
+        error = json.loads(self.cli("preview", target, "--json", reject=True))["error"]
+        self.assertIn("CMakeFiles/fm_review_fixture.dir", error)
+        with (self.root / "tools/_cleanup_build.py").open("a", encoding="utf-8") as registry:
+            registry.write('\nBUILD_TARGETS += (Target("executable", "fm_review_fixture", "", ("demo.cpp",)),)\n')
+        token = self.preview(target)["token"]
+        obj.write_bytes(b"changed object")
+        error = json.loads(self.cli("apply", target, "--confirm", token, "--json", reject=True))["error"]
+        self.assertIn("重新预览", error)
+        token = self.preview(target)["token"]
+        (obj.parent / "foreign.cpp.o").touch()
+        error = json.loads(self.cli("apply", target, "--confirm", token, "--json", reject=True))["error"]
+        self.assertIn("foreign.cpp.o", error)
 
     def test_no_implicit_target_or_arbitrary_paths(self):
         self.new()

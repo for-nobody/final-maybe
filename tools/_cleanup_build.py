@@ -4,6 +4,7 @@ import json
 from pathlib import Path, PurePosixPath
 import re
 import stat
+from typing import NamedTuple
 
 COMPILERS = {
     "linux-gcc": ("gcc", "g++"),
@@ -11,6 +12,89 @@ COMPILERS = {
     "win-msvc": ("cl", "cl"),
 }
 SAMPLE_DIR = "测试 目录/模型 🐦"
+
+
+class Target(NamedTuple):
+    kind: str
+    name: str
+    subdir: str
+    common: tuple[str, ...]
+    windows: tuple[str, ...] = ()
+    linux: tuple[str, ...] = ()
+
+
+# Trusted declarations only. The build tree never defines its own allowed paths.
+BUILD_TARGETS = (
+    Target("executable", "fm_toolchain_test", "tests/toolchain", ("main.cpp", "probe.c")),
+)
+BUILD_TESTS = ("toolchain.c17_cpp20",)
+PROBE_TARGETS = (
+    Target("executable", "fm_envcheck", "", ("main.cpp",)),
+)
+PROBE_TESTS = ("local_unicode_and_bytes", "produce_sample", "check_local_sample")
+
+
+def _component(name):
+    return (re.fullmatch(r"[a-z][a-z0-9_]*", name)
+            and not re.fullmatch(r"con|prn|aux|nul|(?:com|lpt)[0-9]", name))
+
+
+def _check_target(target):
+    if (not isinstance(target, Target) or target.kind not in ("executable", "static")
+            or not isinstance(target.name, str) or not re.fullmatch(r"fm_[a-z][a-z0-9_]*", target.name)
+            or not isinstance(target.subdir, str)):
+        raise ValueError(f"无效的构建目标登记 {target!r}")
+    if target.subdir:
+        parent, _, leaf = target.subdir.partition("/")
+        if parent not in ("src", "tests") or not _component(leaf):
+            raise ValueError(f"无效的构建子目录登记 {target.subdir!r}")
+    seen = set()
+    for group in (target.common, target.windows, target.linux):
+        if not isinstance(group, tuple):
+            raise ValueError(f"{target.name} 的源文件登记必须是元组")
+        for name in group:
+            if (not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*\.(?:c|cpp)", name)
+                    or not _component(name.split(".")[0]) or name in seen):
+                raise ValueError(f"{target.name} 的源文件登记无效或重复 {name!r}")
+            seen.add(name)
+    if not target.common and not (target.windows and target.linux):
+        raise ValueError(f"{target.name} 缺少当前支持平台的源文件登记")
+
+
+def _project_inventory(probe, windows):
+    targets, tests = (PROBE_TARGETS, PROBE_TESTS) if probe else (BUILD_TARGETS, BUILD_TESTS)
+    if (not isinstance(targets, tuple) or not targets
+            or not isinstance(tests, tuple) or not tests):
+        raise ValueError("目标和测试登记必须是非空元组")
+    names, required, allowed = set(), set(), set()
+    for target in targets:
+        _check_target(target)
+        if target.name in names:
+            raise ValueError(f"重复的构建目标登记 {target.name}")
+        names.add(target.name)
+        prefix = target.subdir + "/" if target.subdir else ""
+        if prefix:
+            required.add(prefix + "CTestTestfile.cmake")
+            allowed.add(prefix + "cmake_install.cmake")
+        if target.kind == "static":
+            output = target.name + ".lib" if windows else f"lib{target.name}.a"
+        else:
+            output = target.name + (".exe" if windows else "")
+        allowed.add(prefix + output)
+        obj = f"{prefix}CMakeFiles/{target.name}.dir/"
+        sources = target.common + (target.windows if windows else target.linux)
+        allowed.update(obj + name + (".obj" if windows else ".o") for name in sources)
+
+    for test in tests:
+        if not isinstance(test, str) or not re.fullmatch(r"[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*", test):
+            raise ValueError(f"无效的 CTest 登记 {test!r}")
+        # CTest names its zero-byte LastTestRun files using the test name.
+        stamp = hashlib.md5(test.encode("ascii"), usedforsecurity=False).hexdigest()
+        path = f"Testing/Temporary/LastTestRun/{stamp}.stamp"
+        if path in allowed:
+            raise ValueError(f"重复或冲突的 CTest 登记 {test}")
+        allowed.add(path)
+    return required, allowed
 
 
 def _read(path, limit=1024 * 1024):
@@ -111,49 +195,36 @@ def _cache(directory, source, project, preset, probe):
 def _inventory(version, probe, windows):
     """Enumerate whole paths. Unknown leaves, including empty folders, block cleanup."""
     meta = f"CMakeFiles/{version}"
-    sub = "" if probe else "tests/toolchain/"
-    target = "fm_envcheck" if probe else "fm_toolchain_test"
-    obj = f"{sub}CMakeFiles/{target}.dir"
-    required = {
+    required, allowed = _project_inventory(probe, windows)
+    required.update({
         "CMakeCache.txt", "build.ninja", "CMakeFiles/rules.ninja", "CTestTestfile.cmake",
         f"{meta}/CMakeSystem.cmake", f"{meta}/CMakeCXXCompiler.cmake",
-    }
+    })
     if not probe:
-        required.update({f"{sub}CTestTestfile.cmake", f"{meta}/CMakeCCompiler.cmake"})
-    allowed = required | {
+        required.add(f"{meta}/CMakeCCompiler.cmake")
+    allowed |= required | {
         ".ninja_deps", ".ninja_log", "cmake_install.cmake", "CMakeFiles/cmake.check_cache",
         "CMakeFiles/TargetDirectories.txt", "CMakeFiles/InstallScripts.json",
         "CMakeFiles/CMakeOutput.log", "CMakeFiles/CMakeConfigureLog.yaml",
         "Testing/Temporary/CTestCostData.txt", "Testing/Temporary/LastTest.log",
-        sub + target + (".exe" if windows else ""),
     }
     folders = {"CMakeFiles/CMakeScratch", "CMakeFiles/pkgRedirects"}
     if probe:
-        tests = ("local_unicode_and_bytes", "produce_sample", "check_local_sample")
         allowed.update({"local.bin", f"{SAMPLE_DIR}/带空格 文件.bin", f"{SAMPLE_DIR}/no_extension"})
         folders.add(f"{SAMPLE_DIR}/empty")
     else:
-        tests = ("toolchain.c17_cpp20",)
-        allowed.update({"DartConfiguration.tcl", "CMakeFiles/CTestScript.cmake",
-                        f"{sub}cmake_install.cmake"})
-    for test in tests:
-        # CTest names its zero-byte LastTestRun files using the test name.
-        stamp = hashlib.md5(test.encode("ascii"), usedforsecurity=False).hexdigest()
-        allowed.add(f"Testing/Temporary/LastTestRun/{stamp}.stamp")
+        allowed.update({"DartConfiguration.tcl", "CMakeFiles/CTestScript.cmake"})
 
     if windows:
         allowed.update({f"{meta}/CMakeRCCompiler.cmake", f"{meta}/msvcstl.modules.json",
                         "CMakeFiles/ShowIncludes/foo.h", "CMakeFiles/ShowIncludes/main.c",
                         "CMakeFiles/ShowIncludes/main.obj"})
-    for language, name in (("CXX", "main.cpp"), ("C", "probe.c")):
-        if probe and language == "C":
-            continue
+    for language in (("CXX",) if probe else ("CXX", "C")):
         base = f"{meta}/CompilerId{language}"
         identity = f"{base}/CMake{language}CompilerId"
         folders.add(f"{base}/tmp")
         allowed.update({f"{meta}/CMakeDetermineCompilerABI_{language}.bin",
-                        identity + (".cpp" if language == "CXX" else ".c"),
-                        f"{obj}/{name}" + (".obj" if windows else ".o")})
+                        identity + (".cpp" if language == "CXX" else ".c")})
         if windows:
             allowed.update({identity + ".exe", identity + ".obj"})
         else:
